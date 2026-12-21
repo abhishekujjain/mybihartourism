@@ -1,0 +1,152 @@
+"""Validate this static site's search-discovery configuration without network access."""
+import json
+import re
+import xml.etree.ElementTree as ET
+from collections import Counter
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import unquote, urljoin, urlsplit
+
+ROOT = Path(__file__).resolve().parents[2]
+SITE = "https://" + (ROOT / "CNAME").read_text(encoding="utf-8").strip() + "/"
+NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+errors = []
+
+
+def require(condition, message):
+    if not condition:
+        errors.append(message)
+
+
+class Page(HTMLParser):
+    def __init__(self, text):
+        super().__init__(convert_charrefs=True)
+        self.title = []
+        self.h1 = []
+        self.meta = {}
+        self.canonicals = []
+        self.ids = set()
+        self.links = []
+        self.assets = []
+        self.jsonld = []
+        self.capture = None
+        self.feed(text)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if a.get("id"):
+            self.ids.add(a["id"])
+        if tag == "title":
+            self.capture = "title"
+            self.title.append("")
+        elif tag == "h1":
+            self.capture = "h1"
+            self.h1.append("")
+        elif tag == "script" and a.get("type") == "application/ld+json":
+            self.capture = "jsonld"
+            self.jsonld.append("")
+        elif tag == "meta":
+            key = a.get("name") or a.get("property")
+            if key:
+                self.meta.setdefault(key, []).append(a.get("content", ""))
+        elif tag == "link" and "canonical" in a.get("rel", "").split():
+            self.canonicals.append(a.get("href", ""))
+        elif tag == "a" and a.get("href"):
+            self.links.append(a["href"])
+        elif tag == "img" and a.get("src"):
+            self.assets.append(a["src"])
+        elif tag == "link" and a.get("rel") == "preload" and a.get("as") == "image":
+            self.assets.append(a.get("href", ""))
+
+    def handle_endtag(self, tag):
+        if tag == self.capture or (tag == "script" and self.capture == "jsonld"):
+            self.capture = None
+
+    def handle_data(self, data):
+        if self.capture:
+            getattr(self, self.capture)[-1] += data
+
+
+def canonical(path):
+    return SITE if path.name == "index.html" else SITE + path.name
+
+
+def one(values):
+    return len(values) == 1 and bool(values[0].strip())
+
+
+pages = {canonical(p): Page(p.read_text(encoding="utf-8"))
+         for p in sorted(ROOT.glob("*.html"))}
+require(SITE in pages, "Missing index.html")
+
+tree = ET.parse(ROOT / "sitemap.xml").getroot()
+require(tree.tag == NS + "urlset", "Incorrect sitemap XML namespace")
+locations = [u.findtext(NS + "loc", default="") for u in tree.findall(NS + "url")]
+require(len(locations) == len(set(locations)), "Duplicate sitemap URLs")
+require(set(locations) == set(pages), "Sitemap must list every canonical HTML page exactly once")
+robots = (ROOT / "robots.txt").read_text(encoding="utf-8")
+require(re.search(r"(?im)^Sitemap:\s*" + re.escape(SITE + "sitemap.xml") + r"\s*$", robots),
+        "robots.txt sitemap reference is not canonical")
+require(not re.search(r"(?im)^Disallow:\s*\S", robots),
+        "Unexpected robots.txt exclusion; verify intended public-page access")
+
+titles, descriptions, headings = [], [], []
+reachable = {SITE}
+edges = {}
+for url, page in pages.items():
+    require(page.canonicals == [url], f"{url}: expected one self-canonical URL")
+    require(page.meta.get("og:url") == [url], f"{url}: og:url differs from canonical")
+    for name, values, seen in (
+        ("title", page.title, titles),
+        ("description", page.meta.get("description", []), descriptions),
+        ("h1", page.h1, headings),
+    ):
+        require(one(values), f"{url}: expected one nonempty {name}")
+        if one(values):
+            seen.append(values[0].strip().casefold())
+    directive = ",".join(page.meta.get("robots", []) + page.meta.get("googlebot", []))
+    require(not re.search(r"\b(?:noindex|none)\b", directive, re.I),
+            f"{url}: page is marked non-indexable")
+
+    require(bool(page.jsonld), f"{url}: missing JSON-LD")
+    for raw in page.jsonld:
+        try:
+            json.loads(raw)
+        except json.JSONDecodeError as exc:
+            errors.append(f"{url}: invalid JSON-LD: {exc}")
+
+    edges[url] = set()
+    for href in page.links:
+        target = urlsplit(urljoin(url, href))
+        if target.netloc != urlsplit(SITE).netloc or target.scheme not in ("https", "http"):
+            continue
+        require(target.scheme == "https", f"{url}: insecure internal URL {href}")
+        resolved = SITE.rstrip("/") + target.path
+        require(target.path != "/index.html", f"{url}: noncanonical homepage link {href}")
+        require(resolved in pages, f"{url}: missing internal page {href}")
+        if resolved in pages:
+            edges[url].add(resolved)
+            if target.fragment:
+                require(unquote(target.fragment) in pages[resolved].ids,
+                        f"{url}: missing anchor {href}")
+    for asset in page.assets:
+        target = urlsplit(urljoin(url, asset))
+        if target.netloc == urlsplit(SITE).netloc:
+            require((ROOT / unquote(target.path.lstrip("/"))).is_file(),
+                    f"{url}: missing image {asset}")
+
+for label, values in (("title", titles), ("description", descriptions), ("h1", headings)):
+    for value, count in Counter(values).items():
+        require(count == 1, f"Duplicate {label}: {value}")
+
+pending = [SITE]
+while pending:
+    for linked in edges.get(pending.pop(), set()) - reachable:
+        reachable.add(linked)
+        pending.append(linked)
+require(set(pages) <= reachable, "Pages unreachable from homepage: " + ", ".join(sorted(set(pages) - reachable)))
+
+if errors:
+    raise SystemExit("\n".join(errors))
+print(f"SEO checks passed for {len(pages)} pages and {len(locations)} sitemap URLs.")
