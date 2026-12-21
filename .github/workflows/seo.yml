@@ -1,0 +1,17 @@
+name: SEO checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate sitemap, metadata and crawlable links
+        run: python3 .github/scripts/check_seo.py
