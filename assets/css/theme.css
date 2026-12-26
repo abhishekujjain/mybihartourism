@@ -1086,3 +1086,227 @@ footer .container > p + p {
         background: rgba(31, 42, 34, 0.94);
     }
 }
+
+/* Travel blog highlight and long-form pilgrimage guides */
+.travel-blog {
+    padding: 3.5rem 0;
+    background: var(--paper);
+    scroll-margin-top: 8rem;
+}
+
+.blog-highlight {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    max-width: 60rem;
+    margin: 0 auto;
+    background: var(--white);
+    border: 1px solid var(--cream-dark);
+    text-decoration: none;
+    color: var(--ink-soft);
+    transition: box-shadow 0.25s ease;
+}
+
+.blog-highlight:hover,
+.blog-highlight:focus-visible {
+    box-shadow: var(--shadow);
+}
+
+.blog-highlight img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 15rem;
+    object-fit: cover;
+}
+
+.blog-highlight-body {
+    align-self: center;
+    padding: clamp(1.35rem, 3vw, 2.25rem);
+}
+
+.blog-date,
+.article-byline {
+    color: var(--muted);
+    font-size: 0.88rem;
+    font-weight: 500;
+}
+
+.blog-highlight h3 {
+    font-family: var(--font-serif);
+    font-size: clamp(1.75rem, 3vw, 2.4rem);
+    line-height: 1.15;
+    margin: 0.6rem 0;
+    color: var(--ink);
+}
+
+.blog-read {
+    display: inline-block;
+    margin-top: 1rem;
+    color: var(--sage-deep);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.pilgrimage-article .guide-prose {
+    color: var(--ink-soft);
+}
+
+.pilgrimage-article p + p {
+    margin-top: 0.85rem;
+}
+
+.pilgrimage-article .article-lead {
+    font-size: 1.15rem;
+    margin: 1rem 0 1.5rem;
+}
+
+.pilgrimage-article h2 {
+    font-family: var(--font-serif);
+    font-size: clamp(1.8rem, 3vw, 2.3rem);
+    line-height: 1.22;
+    margin: 0 0 0.85rem;
+}
+
+.pilgrimage-article h3 {
+    font-size: 1.15rem;
+    color: var(--ink);
+    margin: 1.35rem 0 0.35rem;
+}
+
+.pilgrimage-article section {
+    margin-top: 2.75rem;
+    scroll-margin-top: 8rem;
+}
+
+.pilgrimage-article a:not(.back-button) {
+    color: var(--sage-deep);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.15em;
+    overflow-wrap: anywhere;
+}
+
+.event-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 1px solid var(--cream-dark);
+    gap: 1px;
+    background: var(--cream-dark);
+    margin: 1.5rem 0;
+}
+
+.event-facts > div {
+    min-width: 0;
+    padding: 1.15rem 1.25rem;
+    background: var(--white);
+}
+
+.event-facts dt {
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+.event-facts dd {
+    color: var(--ink);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.pilgrimage-article .event-note {
+    background: var(--paper);
+    border-left: 3px solid var(--gold);
+    padding: 1.1rem 1.3rem;
+    margin: 1.25rem 0 2rem;
+}
+
+.article-jump {
+    background: var(--white);
+    border: 1px solid var(--cream-dark);
+    padding: 1.3rem 1.5rem;
+}
+
+.pilgrimage-article .article-jump h2 {
+    font-size: 1.5rem;
+}
+
+.article-jump ul {
+    margin-left: 1.1rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem 1.6rem;
+}
+
+.event-schedule {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1.25rem 0;
+    background: var(--white);
+    font-size: 0.95rem;
+}
+
+.event-schedule caption {
+    text-align: left;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.event-schedule th,
+.event-schedule td {
+    text-align: left;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--cream-dark);
+    vertical-align: top;
+}
+
+.event-schedule thead th {
+    color: var(--white);
+    background: var(--sage-deep);
+}
+
+.event-schedule tbody th {
+    width: 6.5rem;
+    color: var(--ink);
+}
+
+@media (max-width: 768px) {
+    .pilgrimage-page header {
+        position: relative;
+    }
+
+    .pilgrimage-page .hero.hero-sub {
+        min-height: 0;
+        padding: 3.5rem 0;
+    }
+
+    .pilgrimage-page .pilgrimage-article section {
+        scroll-margin-top: 1rem;
+    }
+
+    .travel-blog {
+        scroll-margin-top: 11rem;
+    }
+
+    .blog-highlight {
+        grid-template-columns: 1fr;
+    }
+
+    .blog-highlight img {
+        height: 12rem;
+        min-height: 0;
+    }
+
+    .article-jump ul {
+        grid-template-columns: 1fr;
+    }
+
+    .event-schedule th,
+    .event-schedule td {
+        padding: 0.65rem;
+    }
+}
+
+@media (max-width: 420px) {
+    .event-facts {
+        grid-template-columns: 1fr;
+    }
+}

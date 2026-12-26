@@ -24,6 +24,7 @@ The SEO check uses only the Python standard library. It validates the sitemap, r
 
 - Homepage: Bihar tourism, Bihar travel guide and Explore Bihar / MyBihar brand searches.
 - Places guide: best places to visit in Bihar, best place to visit in Bihar, Bihar tourist places, short itineraries and best time to visit.
+- Travel blog: [Patna Sahib 360th Prakash Parv 2027](https://www.mybihartourism.space/patna-sahib-360th-prakash-parv-2027.html), including the Gurpurab dates, Nagar Kirtan, accommodation and pilgrimage planning. Review the article, visible dates, Event structured data and sitemap together if the Takhat revises its programme.
 
 The two pages serve complementary purposes rather than duplicating guides. Keep titles, social metadata, visible headings and the structured destination lists aligned; the SEO checker verifies these relationships. In Google Search Console, compare query-level impressions and clicks for each canonical URL.
 

@@ -3,6 +3,7 @@ import json
 import re
 import xml.etree.ElementTree as ET
 from collections import Counter
+from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
@@ -30,6 +31,7 @@ class Page(HTMLParser):
         self.card_links = {}
         self.assets = []
         self.jsonld = []
+        self.visible_dates = set()
         self.capture = None
         self.feed(text)
         self.close()
@@ -47,6 +49,8 @@ class Page(HTMLParser):
         elif tag == "script" and a.get("type") == "application/ld+json":
             self.capture = "jsonld"
             self.jsonld.append("")
+        elif tag == "time" and a.get("datetime"):
+            self.visible_dates.add(a["datetime"])
         elif tag == "meta":
             key = a.get("name") or a.get("property")
             if key:
@@ -179,6 +183,56 @@ for path, phrase, card_class in (
                 f"{url}: destination list positions are not sequential")
         require(any(node.get("mainEntity") == {"@id": lists[0].get("@id")} for node in nodes),
                 f"{url}: page must reference its destination ItemList")
+
+# A travel-blog article must have matching social metadata and visible dates.
+# If it describes an event, keep its public date range and canonical URL in sync.
+for url, page in pages.items():
+    nodes = []
+    for raw in page.jsonld:
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            continue  # Already reported above.
+        if isinstance(data, dict):
+            nodes.extend(data.get("@graph", [data]))
+    articles = [node for node in nodes if node.get("@type") == "BlogPosting"]
+    if not articles:
+        continue
+    require(len(articles) == 1, f"{url}: expected one BlogPosting")
+    article = articles[0]
+    require(article.get("headline") in page.h1, f"{url}: BlogPosting headline differs from H1")
+    require(article.get("url") == url and article.get("mainEntityOfPage") == url,
+            f"{url}: BlogPosting URL differs from canonical")
+    require([article.get("description")] == page.meta.get("description"),
+            f"{url}: BlogPosting description differs from metadata")
+    for field in ("og:title", "twitter:title"):
+        require(page.meta.get(field) == page.title, f"{url}: {field} differs from title")
+    for field in ("og:description", "twitter:description"):
+        require(page.meta.get(field) == page.meta.get("description"), f"{url}: {field} differs from description")
+    for field in ("datePublished", "dateModified"):
+        require(article.get(field) in page.visible_dates, f"{url}: {field} is not visible in the article")
+    for event in (node for node in nodes if node.get("@type") == "Event"):
+        require(event.get("url") == url, f"{url}: Event URL differs from canonical")
+        require(article.get("about") == {"@id": event.get("@id")},
+                f"{url}: BlogPosting does not reference the event")
+        start, end = event.get("startDate"), event.get("endDate")
+        require(start in page.visible_dates and end in page.visible_dates,
+                f"{url}: Event date range is not visible")
+        try:
+            require(date.fromisoformat(start) <= date.fromisoformat(end),
+                    f"{url}: Event is scheduled to end before it starts")
+        except (ValueError, TypeError):
+            errors.append(f"{url}: invalid Event date range")
+        require(bool(event.get("location", {}).get("address", {}).get("addressLocality")),
+                f"{url}: Event is missing its location")
+
+# Ensure the Prakash Parv article remains discoverable from the relevant guides.
+parv = SITE + "patna-sahib-360th-prakash-parv-2027.html"
+require(parv in pages, "Missing Prakash Parv blog article")
+for source in ("", "destination-harmandir.html", "circuit-sikh.html",
+               "experience-see.html", "places-to-visit-in-bihar.html"):
+    require(parv in edges.get(SITE + source, set()),
+            f"{SITE + source}: missing link to the Prakash Parv article")
 
 for label, values in (("title", titles), ("description", descriptions), ("h1", headings)):
     for value, count in Counter(values).items():
