@@ -4,7 +4,7 @@
 
 Explore Bihar is an independent travel guide to Bihar, India, with destination pages, themed tourism circuits, food, crafts and festivals. It is not an official government tourism website.
 
-- [13 places to visit in Bihar](https://www.mybihartourism.space/places-to-visit-in-bihar.html)
+- [13 best places to visit in Bihar](https://www.mybihartourism.space/places-to-visit-in-bihar.html)
 - [Buddhist circuit](https://www.mybihartourism.space/circuit-buddhist.html)
 - [Bihar food guide](https://www.mybihartourism.space/experience-taste.html)
 
@@ -19,6 +19,13 @@ python3 .github/scripts/check_seo.py
 ```
 
 The SEO check uses only the Python standard library. It validates the sitemap, robots sitemap reference, metadata, JSON-LD syntax, and internal navigation. It does not contact Google.
+
+## SEO landing pages
+
+- Homepage: Bihar tourism, Bihar travel guide and Explore Bihar / MyBihar brand searches.
+- Places guide: best places to visit in Bihar, best place to visit in Bihar, Bihar tourist places, short itineraries and best time to visit.
+
+The two pages serve complementary purposes rather than duplicating guides. Keep titles, social metadata, visible headings and the structured destination lists aligned; the SEO checker verifies these relationships. In Google Search Console, compare query-level impressions and clicks for each canonical URL.
 
 ## Search indexing checklist
 

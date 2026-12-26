@@ -27,6 +27,7 @@ class Page(HTMLParser):
         self.canonicals = []
         self.ids = set()
         self.links = []
+        self.card_links = {}
         self.assets = []
         self.jsonld = []
         self.capture = None
@@ -54,6 +55,9 @@ class Page(HTMLParser):
             self.canonicals.append(a.get("href", ""))
         elif tag == "a" and a.get("href"):
             self.links.append(a["href"])
+            for card_class in ("destination-card", "circuit-card"):
+                if card_class in a.get("class", "").split():
+                    self.card_links.setdefault(card_class, []).append(a["href"])
         elif tag == "img" and a.get("src"):
             self.assets.append(a["src"])
         elif tag == "link" and a.get("rel") == "preload" and a.get("as") == "image":
@@ -135,6 +139,46 @@ for url, page in pages.items():
         if target.netloc == urlsplit(SITE).netloc:
             require((ROOT / unquote(target.path.lstrip("/"))).is_file(),
                     f"{url}: missing image {asset}")
+
+# Keep the two main search landing pages distinct and prevent drift between
+# visible destination cards, canonical metadata and structured data.
+for path, phrase, card_class in (
+    ("", "bihar tourism", "destination-card"),
+    ("places-to-visit-in-bihar.html", "best places to visit in bihar", "circuit-card"),
+):
+    url = SITE + path
+    require(url in pages, f"{url}: missing search landing page")
+    if url not in pages:
+        continue
+    page = pages[url]
+    require(phrase in " ".join(page.title).casefold(), f"{url}: missing primary search topic in title")
+    require(phrase in " ".join(page.h1).casefold(), f"{url}: missing primary search topic in H1")
+    for field in ("og:title", "twitter:title"):
+        require(page.meta.get(field) == page.title, f"{url}: {field} differs from title")
+    for field in ("og:description", "twitter:description"):
+        require(page.meta.get(field) == page.meta.get("description"), f"{url}: {field} differs from description")
+
+    nodes = []
+    for raw in page.jsonld:
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            continue  # Already reported above.
+        if isinstance(data, dict):
+            nodes.extend(data.get("@graph", [data]))
+    lists = [node for node in nodes if node.get("@type") == "ItemList"]
+    require(len(lists) == 1, f"{url}: expected one destination ItemList")
+    if len(lists) == 1:
+        items = lists[0].get("itemListElement", [])
+        expected = [urljoin(url, href) for href in page.card_links.get(card_class, [])]
+        require(len(expected) == len(set(expected)) == lists[0].get("numberOfItems") == len(items) == 13,
+                f"{url}: destination list count or uniqueness differs from the 13 visible cards")
+        require([item.get("url") for item in items] == expected,
+                f"{url}: structured destinations do not match visible cards in order")
+        require([item.get("position") for item in items] == list(range(1, len(items) + 1)),
+                f"{url}: destination list positions are not sequential")
+        require(any(node.get("mainEntity") == {"@id": lists[0].get("@id")} for node in nodes),
+                f"{url}: page must reference its destination ItemList")
 
 for label, values in (("title", titles), ("description", descriptions), ("h1", headings)):
     for value, count in Counter(values).items():
